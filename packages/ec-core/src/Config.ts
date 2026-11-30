@@ -7,8 +7,7 @@ import { pluginShiki } from '@expressive-code/plugin-shiki';
 import { pluginTextMarkers } from '@expressive-code/plugin-text-markers';
 import type { LanguageRegistration, ThemeRegistration } from 'shiki';
 import 'shiki';
-// Relative import keeps this module loadable by Vite.
-import { getECTheme } from './ECTheme';
+import { getECTheme } from './ECTheme.ts';
 
 export interface EcSettingsProps {
 	preferThemeColors: boolean;

@@ -1,14 +1,14 @@
-import type { MarkdownPostProcessor } from 'obsidian';
-import { debounce, loadPrism, MarkdownPreviewRenderer, MarkdownView, Plugin, TFile } from 'obsidian';
+import { debounce, loadPrism, MarkdownView, Plugin, TFile } from 'obsidian';
 import { CodeBlock } from 'packages/obsidian/src/CodeBlock';
+import { CodeBlockProcessorManager } from 'packages/obsidian/src/CodeBlockProcessorManager';
 import { createCm6Plugin } from 'packages/obsidian/src/codemirror/Cm6_ViewPlugin';
 import { CodeHighlighter } from 'packages/obsidian/src/Highlighter';
 import { InlineCodeBlock } from 'packages/obsidian/src/InlineCodeBlock';
-import type { PrismWithFilterHighlightAll } from 'packages/obsidian/src/PrismPlugin';
-import { filterHighlightAllPlugin } from 'packages/obsidian/src/PrismPlugin';
+import { registerShikiPrismFilter } from 'packages/obsidian/src/PrismPlugin';
 import type { Settings } from 'packages/obsidian/src/settings/Settings';
 import { DEFAULT_SETTINGS } from 'packages/obsidian/src/settings/Settings';
 import { ShikiSettingsTab } from 'packages/obsidian/src/settings/SettingsTab';
+import type * as Prism from 'prismjs';
 
 import 'packages/obsidian/src/styles.css';
 import 'virtual:ec-styles.css';
@@ -23,7 +23,7 @@ export default class ShikiPlugin extends Plugin {
 	loadedSettings!: Settings;
 	updateCm6Plugin?: () => Promise<void>;
 
-	private codeBlockProcessors = new Map<string, MarkdownPostProcessor>();
+	private readonly codeBlockProcessors = new CodeBlockProcessorManager(this);
 	private settingTab!: ShikiSettingsTab;
 	private isUnloading = false;
 	private reloadTask: Promise<void> = Promise.resolve();
@@ -49,13 +49,8 @@ export default class ShikiPlugin extends Plugin {
 		this.activeCodeBlocks = new Map();
 
 		this.registerInlineCodeProcessor();
-		this.registerCodeBlockProcessors();
-		this.register(() => {
-			for (const processor of this.codeBlockProcessors.values()) {
-				MarkdownPreviewRenderer.unregisterPostProcessor(processor);
-			}
-			this.codeBlockProcessors.clear();
-		});
+		this.codeBlockProcessors.sync(this.highlighter.obsidianSafeLanguageNames());
+		this.register(() => this.codeBlockProcessors.dispose());
 
 		this.registerEditorExtension([createCm6Plugin(this)]);
 
@@ -103,11 +98,11 @@ export default class ShikiPlugin extends Plugin {
 				return;
 			}
 
-			const registrationsChanged = this.registerCodeBlockProcessors();
+			const registrationsChanged = this.codeBlockProcessors.sync(this.highlighter.obsidianSafeLanguageNames());
 
 			for (const codeBlocks of this.activeCodeBlocks.values()) {
 				for (const codeBlock of codeBlocks) {
-					if (codeBlock instanceof CodeBlock && !this.codeBlockProcessors.has(codeBlock.language)) {
+					if (codeBlock instanceof CodeBlock && !this.codeBlockProcessors.handles(codeBlock.language)) {
 						continue;
 					}
 					await codeBlock.forceRerender();
@@ -131,45 +126,10 @@ export default class ShikiPlugin extends Plugin {
 	}
 
 	async registerPrismPlugin(): Promise<void> {
-		const prism = (await loadPrism()) as PrismWithFilterHighlightAll;
-		const filterHighlightAll = filterHighlightAllPlugin(prism);
-		filterHighlightAll?.reject.addSelector('div.expressive-code pre code');
-	}
-
-	registerCodeBlockProcessors(): boolean {
-		const languages = new Set(this.highlighter.obsidianSafeLanguageNames());
-		let changed = false;
-		for (const [language, processor] of this.codeBlockProcessors) {
-			if (!languages.has(language)) {
-				MarkdownPreviewRenderer.unregisterPostProcessor(processor);
-				this.codeBlockProcessors.delete(language);
-				changed = true;
-			}
+		const prism = (await loadPrism()) as typeof Prism;
+		if (!this.isUnloading) {
+			this.register(registerShikiPrismFilter(prism.hooks));
 		}
-
-		for (const language of languages) {
-			if (this.codeBlockProcessors.has(language)) {
-				continue;
-			}
-			try {
-				const processor = MarkdownPreviewRenderer.createCodeBlockPostProcessor(language, async (source, el, ctx) => {
-					// we need to avoid making the hidden frontmatter code block visible
-					if (el.parentElement?.classList.contains('mod-frontmatter')) {
-						return;
-					}
-
-					const codeBlock = new CodeBlock(this, el, source, language, ctx);
-
-					ctx.addChild(codeBlock);
-				});
-				MarkdownPreviewRenderer.registerPostProcessor(processor, 1000);
-				this.codeBlockProcessors.set(language, processor);
-				changed = true;
-			} catch (e) {
-				console.warn(`Failed to register code block processor for ${language}.`, e);
-			}
-		}
-		return changed;
 	}
 
 	registerInlineCodeProcessor(): void {

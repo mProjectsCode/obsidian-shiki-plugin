@@ -4,8 +4,8 @@ import { ExpressiveCodeEngine } from '@expressive-code/core';
 import { createObsidianPluginConfig } from '@lemons_dev/lemons-obsidian-plugin-automation';
 import { defineConfig } from 'vite';
 import { nodePolyfills } from 'vite-plugin-node-polyfills';
-import { createCssVariableThemeBundle, createEcEngineConfig, EC_VIRTUAL_SETTINGS } from './packages/ec-core/src/Config';
-import { OBSIDIAN_THEME } from './packages/ec-core/src/ObsidianTheme';
+import { createCssVariableThemeBundle, createEcEngineConfig, EC_VIRTUAL_SETTINGS } from './packages/ec-core/src/Config.ts';
+import { OBSIDIAN_THEME } from './packages/ec-core/src/ObsidianTheme.ts';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
 const EC_RUNTIME_MODULE_ID = 'virtual:ec-runtime';

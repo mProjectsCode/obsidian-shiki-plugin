@@ -1,5 +1,17 @@
 # Changelog
 
+# Unreleased
+
+Bug Fixes
+
+- Restored Shiki highlighting and copy/edit controls for code blocks in Live Preview after updating to 0.8.0 (#91)
+- Fixed excluded and custom language handlers updating in both Reading view and Live Preview
+- Fixed the plugin leaving a Prism highlighting hook behind when disabled
+
+Misc
+
+- Updated dependencies and build/test tooling
+
 # 0.8.0
 
 Changes

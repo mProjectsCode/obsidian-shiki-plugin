@@ -12,6 +12,7 @@
 		"strictNullChecks": true,
 		"noImplicitReturns": true,
 		"moduleResolution": "bundler",
+		"allowImportingTsExtensions": true,
 		"importHelpers": true,
 		"isolatedModules": true,
 		"skipLibCheck": true,

@@ -1,158 +1,22 @@
-/*
- * Taken from https://github.com/PrismJS/prism/blob/master/plugins/filter-highlight-all/prism-filter-highlight-all.js
- */
+import type { hooks as PrismHooks } from 'prismjs';
 
-import type * as Prism from 'prismjs';
-
-export type PrismFilterHighlightEnv = Prism.Environment & {
-	element: Element;
-	language: string;
-};
-
-type PrismFilterHighlightCondition = (value: PrismFilterHighlightEnv) => boolean;
-
-interface PrismFilterHighlightApi {
-	add(condition: PrismFilterHighlightCondition): void;
-	addSelector(selector: string): void;
-	reject: {
-		add(condition: PrismFilterHighlightCondition): void;
-		addSelector(selector: string): void;
+export function registerShikiPrismFilter(hooks: Pick<typeof PrismHooks, 'add' | 'all'>): () => void {
+	const hookName = 'before-all-elements-highlight';
+	const filter: PrismHooks.HookCallback = env => {
+		const elements = env.elements as Element[];
+		env.elements = elements.filter(element => !element.matches('div.expressive-code pre code'));
 	};
-	filterKnown: boolean;
-}
+	hooks.add(hookName, filter);
 
-interface PrismBeforeAllElementsHighlightEnv extends Prism.Environment {
-	elements: Element[];
-}
-
-export type PrismWithFilterHighlightAll = typeof Prism & {
-	util: typeof Prism.util & {
-		currentScript(): HTMLScriptElement | null;
-		getLanguage(element: Element): string;
-	};
-	plugins: typeof Prism.plugins & {
-		filterHighlightAll?: PrismFilterHighlightApi;
-	};
-	hooks: typeof Prism.hooks & {
-		add(name: 'before-all-elements-highlight', callback: (env: PrismBeforeAllElementsHighlightEnv) => void): void;
-	};
-};
-
-export function filterHighlightAllPlugin(prism: PrismWithFilterHighlightAll): PrismFilterHighlightApi | undefined {
-	if (typeof document === 'undefined') {
-		return;
-	}
-
-	const script = prism.util.currentScript();
-
-	/**
-	 * @type {Array<(element: HTMLElement) => boolean>}
-	 */
-	const filters: ((element: Element) => boolean)[] = [];
-
-	const config: PrismFilterHighlightApi = (prism.plugins.filterHighlightAll = {
-		/**
-		 * Adds a new filter for the elements of `highlightAll` and `highlightAllUnder` such that only elements for
-		 * which the given function returns `true` will be highlighted.
-		 *
-		 * @param {(value: { element: HTMLElement, language: string }) => boolean} condition
-		 */
-		add: function (condition: PrismFilterHighlightCondition): void {
-			filters.push(function (element: Element) {
-				return condition({
-					element: element,
-					language: prism.util.getLanguage(element),
-				});
-			});
-		},
-
-		/**
-		 * Adds a new filter for the elements of `highlightAll` and `highlightAllUnder` such that only elements that
-		 * match the given CSS selection will be highlighted.
-		 *
-		 * @param {string} selector
-		 */
-		addSelector: function (selector: string): void {
-			filters.push(function (element: Element) {
-				return element.matches(selector);
-			});
-		},
-
-		reject: {
-			/**
-			 * Adds a new filter for the elements of `highlightAll` and `highlightAllUnder` such that only elements for
-			 * which the given function returns `false` will be highlighted.
-			 *
-			 * @param {(value: { element: HTMLElement, language: string }) => boolean} condition
-			 */
-			add: function (condition: PrismFilterHighlightCondition): void {
-				filters.push(function (element: Element) {
-					return !condition({
-						element: element,
-						language: prism.util.getLanguage(element),
-					});
-				});
-			},
-
-			/**
-			 * Adds a new filter for the elements of `highlightAll` and `highlightAllUnder` such that only elements that do
-			 * not match the given CSS selection will be highlighted.
-			 *
-			 * @param {string} selector
-			 */
-			addSelector: function (selector: string): void {
-				filters.push(function (element: Element) {
-					return !element.matches(selector);
-				});
-			},
-		},
-
-		/**
-		 * Filters the elements of `highlightAll` and `highlightAllUnder` such that only elements with a known language
-		 * will be highlighted. All elements with an unset or unknown language will be ignored.
-		 *
-		 * __Note:__ This will effectively disable the AutoLoader plugin.
-		 *
-		 * @type {boolean}
-		 */
-		filterKnown: !!script && script.hasAttribute('data-filter-known'),
-	});
-
-	config.add(function filterKnown(env: PrismFilterHighlightEnv) {
-		return !config.filterKnown || typeof prism.languages[env.language] === 'object';
-	});
-
-	if (script) {
-		let attr;
-		attr = script.getAttribute('data-filter-selector');
-		if (attr) {
-			config.addSelector(attr);
+	// Prism exposes the hook list but has no API to unregister a callback.
+	return () => {
+		const callbacks = hooks.all[hookName];
+		if (!callbacks) {
+			return;
 		}
-		attr = script.getAttribute('data-reject-selector');
-		if (attr) {
-			config.reject.addSelector(attr);
+		const index = callbacks.indexOf(filter);
+		if (index !== -1) {
+			callbacks.splice(index, 1);
 		}
-	}
-
-	/**
-	 * Applies all filters to the given element and returns true if and only if every filter returned true on the
-	 * given element.
-	 *
-	 * @param {HTMLElement} element
-	 * @returns {boolean}
-	 */
-	function combinedFilter(element: Element): boolean {
-		for (let i: number = 0, l = filters.length; i < l; i++) {
-			if (!filters[i](element)) {
-				return false;
-			}
-		}
-		return true;
-	}
-
-	prism.hooks.add('before-all-elements-highlight', function (env: PrismBeforeAllElementsHighlightEnv) {
-		env.elements = env.elements.filter(combinedFilter);
-	});
-
-	return config;
+	};
 }
