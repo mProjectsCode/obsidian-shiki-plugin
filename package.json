@@ -1,6 +1,6 @@
 {
 	"name": "shiki-highlighter",
-	"version": "0.8.0",
+	"version": "0.8.1",
 	"description": "Highlight code blocks with Shiki.",
 	"type": "module",
 	"main": "main.js",
